@@ -17,11 +17,14 @@ type Memomessage struct {
 	Status  int    `gorm:"default:1"` // 1 for active, 0 for deleted
 }
 
+// MemomessageResponse 用于 API 返回的结构体
 type MemomessageResponse struct {
-	status int
-	msg    string
-	data   struct {
-		items []Memomessage `json:"items"`
-		total int64
-	}
+	ID        uint   `json:"id"`
+	Title     string `json:"title"`
+	Context   string `json:"context"`
+	View      int    `json:"view"`
+	Status    int    `json:"status"`
+	CreatedAt int64  `json:"created_at"`
+	StartTime int    `json:"start_time"`
+	EndTime   int    `json:"end_time"`
 }

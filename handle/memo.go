@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"util"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"gorm.io/gorm"
@@ -30,7 +29,7 @@ func MemoAdd(ctx context.Context, c *app.RequestContext) {
 
 }
 func MemoList(ctx context.Context, c *app.RequestContext) {
-	
+
 	page, _ := strconv.Atoi(c.Query("page"))
 	pageSize, _ := strconv.Atoi(c.Query("page_size"))
 	if page <= 0 {
@@ -51,15 +50,128 @@ func MemoList(ctx context.Context, c *app.RequestContext) {
 	// 5. 获取总数 (用于前端显示页码)
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, util.H{
-			Status: 500,
-			Msg:    "Error counting memos",
-			Data:   nil,
+		c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"status": 500,
+			"msg":    "Error counting memos",
+			"data":   nil,
 		})
 		return
 	}
+	var memos []model.Memomessage
+	if err := query.Offset((page - 1) * pageSize).Limit(pageSize).Find(&memos).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"status": 500,
+			"msg":    "Error searching memos",
+			"data":   nil,
+		})
+		return
+	}
+	var items []model.MemomessageResponse
+	for _, m := range memos {
+		// 增加浏览量
+		newView := m.View + 1
+		config.DB.Model(&m).Update("view", newView)
+
+		items = append(items, model.MemomessageResponse{
+			ID:        m.ID,
+			Title:     m.Title,
+			Context:   m.Context,
+			View:      newView,
+			Status:    m.Status,
+			CreatedAt: m.CreatedAt.Unix(),
+			StartTime: 0,
+			EndTime:   0,
+		})
+	}
+
+	// 6. 返回结果
+	c.JSON(http.StatusOK, map[string]interface{}{
+		"status": 200,
+		"msg":    "ok",
+		"data": map[string]interface{}{
+			"items": items,
+			"total": total,
+		},
+	})
+
 }
-func MemoListByWord(ctx context.Context, c *app.RequestContext) {}
+func MemoListByWord(ctx context.Context, c *app.RequestContext) {
+
+	// 1. 获取分页参数
+	page, _ := strconv.Atoi(c.Query("page"))
+	pageSize, _ := strconv.Atoi(c.Query("page_size"))
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 10
+	}
+
+	// 2. 获取关键词参数
+	keyword := c.Query("keyword")
+
+	// 3. 构建基础查询
+	query := config.DB.Model(&model.Memomessage{})
+
+	// 4. 关键词模糊查询
+	// 如果关键词不为空，则添加 WHERE 条件
+	if keyword != "" {
+		// 使用 LIKE %keyword% 进行模糊匹配
+		// 这里假设查询 Title 和 Context 两个字段，只要有一个包含关键词即可
+		query = query.Where("title LIKE ? OR context LIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+	}
+
+	// 5. 获取总数 (用于前端显示页码)
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"status": 500,
+			"msg":    "Error counting memos",
+			"data":   nil,
+		})
+		return
+	}
+
+	var memos []model.Memomessage
+	// 6. 分页查询
+	if err := query.Offset((page - 1) * pageSize).Limit(pageSize).Find(&memos).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"status": 500,
+			"msg":    "Error searching memos",
+			"data":   nil,
+		})
+		return
+	}
+
+	var items []model.MemomessageResponse
+	for _, m := range memos {
+		// 增加浏览量
+		newView := m.View + 1
+		// 使用 UpdateColumn 跳过钩子直接更新，或者用 Update 也可以
+		config.DB.Model(&m).Update("view", newView)
+
+		items = append(items, model.MemomessageResponse{
+			ID:        m.ID,
+			Title:     m.Title,
+			Context:   m.Context,
+			View:      newView,
+			Status:    m.Status,
+			CreatedAt: m.CreatedAt.Unix(),
+			StartTime: 0,
+			EndTime:   0,
+		})
+	}
+
+	// 7. 返回结果
+	c.JSON(http.StatusOK, map[string]interface{}{
+		"status": 200,
+		"msg":    "ok",
+		"data": map[string]interface{}{
+			"items": items,
+			"total": total,
+		},
+	})
+}
 func MemoSetup(ctx context.Context, c *app.RequestContext) {
 	var id int
 	var err error

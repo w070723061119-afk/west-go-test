@@ -38,4 +38,5 @@ func LoadConfig(path string) {
 	}
 	AppConfig = Config
 	initDatabase()
+	Modelinit()
 }

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"Memo/model"
 	"log"
 
 	"gorm.io/driver/mysql"
@@ -19,4 +20,11 @@ func initDatabase() {
 	sql.SetMaxIdleConns(AppConfig.Database.MaxIdleConns)
 	sql.SetMaxOpenConns(AppConfig.Database.MaxOpenCons)
 	DB = db
+}
+
+func Modelinit() {
+	err := DB.AutoMigrate(&model.User{}, &model.Memomessage{})
+	if err != nil {
+		log.Fatalf("Error migrating models:%v", err)
+	}
 }

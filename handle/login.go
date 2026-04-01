@@ -1,13 +1,32 @@
 package handle
 
 import (
+	"Memo/config"
+	"Memo/middleware"
+	"Memo/model"
 	"context"
 
 	"github.com/cloudwego/hertz/pkg/app"
 )
 
-func LoginHandler(ctx context.Context, c *app.RequestContext) {
-	// Handle login logic here
-}
+func RegisterHandler(ctx context.Context, c *app.RequestContext) {
+	var user *model.User
 
-func RegisterHandler(ctx context.Context, c *app.RequestContext) {}
+	err := c.Bind(&user)
+	if err != nil {
+		c.JSON(400, map[string]string{"error": "Invalid request"})
+		return
+	}
+	hashedPassword, err := middleware.HashPassword(user.Password)
+	if err != nil {
+		c.JSON(500, map[string]string{"error": "Error hashing password"})
+		return
+	}
+	user.Password = hashedPassword
+	if err := config.DB.Create(&user).Error; err != nil {
+		c.JSON(500, map[string]string{"error": "Error creating user"})
+		return
+	}
+	c.JSON(200, map[string]string{"message": "User registered successfully"})
+
+}

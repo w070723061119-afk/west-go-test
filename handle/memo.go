@@ -9,20 +9,29 @@ import (
 	"strconv"
 
 	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/hertz-contrib/jwt"
 	"gorm.io/gorm"
 )
 
 func MemoAdd(ctx context.Context, c *app.RequestContext) {
-
-	var memo *model.Memomessage
-	if err := c.Bind(&memo); err != nil {
-		c.JSON(400, map[string]string{"error": "Invalid request"})
+	// 先从上下文中获取 claims
+	claims := jwt.ExtractClaims(ctx, c)
+	userIDFloat, ok := claims["user_id"].(float64)
+	if !ok {
+		c.JSON(500, map[string]string{"error": "Failed to get user_id from claims"})
 		return
 	}
-	id := c.GetInt("user_id")
-	memo.UserID = uint(id)
-	if err := config.DB.Create(&memo).Error; err != nil {
-		c.JSON(500, map[string]string{"error": "Error creating memo"})
+
+	var memo model.Memomessage
+	// 使用 BindAndValidate 并检查错误
+	if err := c.BindAndValidate(&memo); err != nil {
+		c.JSON(400, map[string]interface{}{"error": "Invalid request", "detail": err.Error()})
+		return
+	}
+	memo.UserID = uint(userIDFloat)
+	err := config.DB.Create(&memo).Error
+	if err != nil {
+		c.JSON(500, map[string]interface{}{"error": "Error creating memo", "detail": err.Error(), "user_id": userIDFloat})
 		return
 	}
 	c.JSON(200, map[string]string{"message": "Memo created successfully"})
@@ -176,21 +185,27 @@ func MemoSetup(ctx context.Context, c *app.RequestContext) {
 	var id int
 	var err error
 	var uid uint
-	uid = uint(c.GetInt("user_id"))
-	var memo *model.Memomessage
+	claims := jwt.ExtractClaims(ctx, c)
+	uid = uint(claims["user_id"].(float64))
+
+	var memo model.Memomessage
 	if id, err = strconv.Atoi(c.Param("id")); err != nil {
 		c.JSON(400, map[string]string{"error": "Invalid request"})
 		return
 	}
-	if err := config.DB.Model(&model.Memomessage{}).Where("id = ?", id).First(&memo); err != nil {
-		c.JSON(500, map[string]string{"error": "Error finding memo"})
+	if err := config.DB.Model(&model.Memomessage{}).Where("id = ?", id).First(&memo).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(404, map[string]string{"error": "Memo not found"})
+		} else {
+			c.JSON(500, map[string]string{"error": "Error finding memo"})
+		}
 		return
 	}
 	if memo.UserID != uid {
 		c.JSON(403, map[string]string{"error": "Unauthorized"})
 		return
 	}
-	if err := config.DB.Model(&model.Memomessage{}).Where("id = ?", id).Where("user_id = ?", uid).Update("status", 0).Error; err != nil {
+	if err := config.DB.Model(&model.Memomessage{}).Where("id = ?", id).Update("status", 0).Error; err != nil {
 		c.JSON(500, map[string]string{"error": "Error updating memo"})
 		return
 	}
@@ -201,7 +216,8 @@ func MemoSetdown(ctx context.Context, c *app.RequestContext) {
 	var err error
 	var uid uint
 	// 1. 获取当前登录用户的 ID
-	uid = uint(c.GetInt("user_id"))
+	claims := jwt.ExtractClaims(ctx, c)
+	uid = uint(claims["user_id"].(float64))
 
 	var memo *model.Memomessage
 
@@ -245,7 +261,8 @@ func MemoDelete(ctx context.Context, c *app.RequestContext) {
 	var err error
 	var uid uint
 	// 1. 获取当前用户 ID
-	uid = uint(c.GetInt("user_id"))
+	claims := jwt.ExtractClaims(ctx, c)
+	uid = uint(claims["user_id"].(float64))
 
 	var memo *model.Memomessage
 

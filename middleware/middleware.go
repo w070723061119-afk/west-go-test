@@ -40,7 +40,7 @@ func loginAuth(ctx context.Context, c *app.RequestContext) (interface{}, error) 
 	if !CheckPassword(user.Password, kuser.Password) {
 		return nil, errors.New("密码错误")
 	}
-	return user, nil
+	return &kuser, nil
 }
 func jwttoken(data interface{}) jwt.MapClaims {
 	var user *model.User
@@ -59,11 +59,18 @@ func jwttoken(data interface{}) jwt.MapClaims {
 func identityHandler(c context.Context, ctx *app.RequestContext) interface{} {
 
 	claims := jwt.ExtractClaims(c, ctx)
-	username := claims["username"].(string)
-	userID := claims["user_id"].(uint)
+	username, ok := claims["username"].(string)
+	if !ok {
+		return &model.User{}
+	}
+	// user_id 在 JWT 中是 float64 类型，需要转换
+	userIDFloat, ok := claims["user_id"].(float64)
+	if !ok {
+		return &model.User{Username: username}
+	}
 	return &model.User{
 		Username: username,
-		ID:       userID,
+		ID:       uint(userIDFloat),
 	}
 }
 

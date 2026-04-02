@@ -10,7 +10,7 @@ import (
 )
 
 func RegisterHandler(ctx context.Context, c *app.RequestContext) {
-	var user *model.User
+	var user model.User
 
 	err := c.Bind(&user)
 	if err != nil {
@@ -27,6 +27,9 @@ func RegisterHandler(ctx context.Context, c *app.RequestContext) {
 		c.JSON(500, map[string]string{"error": "Error creating user"})
 		return
 	}
-	c.JSON(200, map[string]string{"message": "User registered successfully"})
+	c.JSON(200, map[string]interface{}{
+		"message": "User registered successfully",
+		"user_id": user.ID,
+	})
 
 }

@@ -4,8 +4,8 @@ import "gorm.io/gorm"
 
 type User struct {
 	ID       uint   `gorm:"primaryKey"`
-	Username string `gorm:"unique;not null"`
-	Password string `gorm:"not null"`
+	Username string `gorm:"unique;not null" json:"username"`
+	Password string `gorm:"type:varchar(255);not null" json:"password"`
 }
 
 type Memomessage struct {
